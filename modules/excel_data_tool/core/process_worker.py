@@ -244,7 +244,7 @@ class ExcelProcessWorker(QThread):
         # ================================================
         # ✅ 写入模板并另存为新文件
         # ================================================
-        from core.excel_writer import write_df_to_template
+        from modules.excel_data_tool.core.excel_writer import write_df_to_template
         out_path = write_df_to_template(
             template_path=self.output_template,
             output_dir=self.output_dir,

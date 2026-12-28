@@ -4,6 +4,7 @@
 # 发版前先改该 JSON 的 channel / version，再执行打包。
 import sys
 sys.path.insert(0, '.')
+from PyInstaller.utils.hooks import collect_data_files
 from core.version import get_app_version, get_channel
 
 APP_VERSION = get_app_version()
@@ -47,7 +48,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets/app.ico', 'assets'), ('assets/icon_upgrade.svg', 'assets'), ('config/app_channel.json', 'config')],
+    datas=[('assets/app.ico', 'assets'), ('assets/icon_upgrade.svg', 'assets'), ('config/app_channel.json', 'config')] + collect_data_files('certifi'),
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

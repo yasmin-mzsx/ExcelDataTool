@@ -1,1 +1,14 @@
-{"channel": "gitee", "version": "1.0.1"}
+{
+    "channel": "github",
+    "version": "1.1",
+    "channels": {
+        "github": {
+            "owner": "yasmin-mzsx",
+            "repository": "ExcelDataTool"
+        },
+        "gitee": {
+            "owner": "zylvin",
+            "repository": "ExcelDataTool"
+        }
+    }
+}

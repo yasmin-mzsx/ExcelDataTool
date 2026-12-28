@@ -1,78 +1,64 @@
 # -*- coding: utf-8 -*-
 """
-版本与更新配置（全项目唯一版本号 / 更新渠道源头）。
+版本号、更新渠道和发布产物命名。
 
-配置文件：config/app_channel.json，字段：
-  channel : "github" | "gitee"   更新渠道
-  version : "1.1" | "1.1.2"       版本号（纯数字点分段，不带 v 前缀）
+配置文件：config/app_channel.json
+- channel：当前更新渠道，github 或 gitee。
+- version：当前版本号，纯数字点分段，不带 v 前缀。
+- channels：各渠道的 owner/repository；缺失时使用本文件内置默认值。
 
-无论是源码运行还是打包后的 exe，都以该 JSON 为准；
-JSON 缺失或字段非法时，回落兜底：channel=github，version=DEFAULT_VERSION。
+源码运行和 PyInstaller 打包后都优先读取外部 config/app_channel.json。
 """
 
 import json
-import os
+import re
 import sys
 from pathlib import Path
 
-# ====================== 版本号兜底默认值（JSON 缺失时使用） ======================
 DEFAULT_VERSION = "1.1"
-
-# 默认渠道：JSON 缺失或非法时使用
 DEFAULT_CHANNEL = "github"
-
-# 平台标识：当前只提供 Windows 64 位可执行文件
 PLATFORM_TAG = "windows_x64"
 
-# ====================== 更新渠道配置表 ======================
-CHANNELS = {
+DEFAULT_CHANNELS = {
     "github": {
         "owner": "yasmin-mzsx",
-        "repo": "ExcelDataTool",
-        "api_template": "https://api.github.com/repos/{owner}/{repo}/releases/latest",
+        "repository": "ExcelDataTool",
     },
     "gitee": {
         "owner": "zylvin",
-        "repo": "ExcelDataTool",
-        "api_template": "https://gitee.com/api/v5/repos/{owner}/{repo}/releases/latest",
+        "repository": "ExcelDataTool",
     },
 }
 
-# 配置文件名（位于 config/ 目录下）
 _CONFIG_DIR = "config"
-_CONFIG_FILE = "app_channel.json"
+_CONFIG_CHANNEL_FILE = "app_channel.json"
 
 
 def _config_candidates() -> list[Path]:
-    """按优先级返回配置文件候选路径。
-
-    1. 打包后 exe 同级目录的 config/（外部可改，便携覆盖）；
-    2. PyInstaller 解压目录 _MEIPASS 内打包副本；
-    3. 源码运行时项目根目录下的 config/。
-    """
+    """返回配置文件候选路径，外部 exe 同级配置优先于打包内置配置。"""
     candidates: list[Path] = []
 
-    # 1. exe 同级目录（打包后绿色便携）
     if getattr(sys, "frozen", False):
-        candidates.append(Path(sys.executable).resolve().parent / _CONFIG_DIR / _CONFIG_FILE)
+        candidates.append(
+            Path(sys.executable).resolve().parent / _CONFIG_DIR / _CONFIG_CHANNEL_FILE
+        )
 
-    # 2. PyInstaller 解压目录内副本
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
-        candidates.append(Path(meipass) / _CONFIG_DIR / _CONFIG_FILE)
+        candidates.append(Path(meipass) / _CONFIG_DIR / _CONFIG_CHANNEL_FILE)
 
-    # 3. 源码项目根目录
-    candidates.append(Path(__file__).resolve().parents[1] / _CONFIG_DIR / _CONFIG_FILE)
-
+    candidates.append(
+        Path(__file__).resolve().parents[1] / _CONFIG_DIR / _CONFIG_CHANNEL_FILE
+    )
     return candidates
 
 
 def _load_config() -> dict:
-    """读取渠道配置 JSON；读不到或解析失败时返回空字典。"""
+    """读取第一个存在且格式正确的渠道配置文件。"""
     for path in _config_candidates():
         try:
             if path.exists():
-                with open(path, "r", encoding="utf-8") as f:
+                with path.open("r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, dict):
                     return data
@@ -81,43 +67,76 @@ def _load_config() -> dict:
     return {}
 
 
-def get_channel() -> str:
-    """返回当前生效渠道名（github / gitee），非法值回落 DEFAULT_CHANNEL。"""
-    channel = str(_load_config().get("channel", "")).strip().lower()
-    return channel if channel in CHANNELS else DEFAULT_CHANNEL
-
-
 def get_app_version() -> str:
-    """返回当前版本号；JSON 缺失或非法时回落 DEFAULT_VERSION。"""
+    """返回当前版本号；配置缺失或非法时使用默认版本。"""
     version = str(_load_config().get("version", "")).strip()
     return version or DEFAULT_VERSION
 
 
-def get_repo(channel: str | None = None) -> dict:
-    """取指定渠道的仓库配置；不传则用当前生效渠道。"""
-    name = channel or get_channel()
-    return CHANNELS.get(name, CHANNELS[DEFAULT_CHANNEL])
+def get_channel_name(channel: str | None = None) -> str:
+    """返回合法渠道名，非法值回落到默认渠道。"""
+    data = _load_config()
+    name = channel if channel is not None else data.get("channel", DEFAULT_CHANNEL)
+    name = str(name).strip().lower()
+    return name if name in DEFAULT_CHANNELS else DEFAULT_CHANNEL
 
 
-def get_release_api(channel: str | None = None) -> str:
-    """拼出指定渠道的最新 Release 检查接口地址。"""
-    repo = get_repo(channel)
-    return repo["api_template"].format(owner=repo["owner"], repo=repo["repo"])
+def get_channel_config(channel: str | None = None) -> dict:
+    """返回指定渠道的 owner、repository 和渠道名，并合并外部 JSON 覆盖项。"""
+    data = _load_config()
+    name = get_channel_name(channel)
+    config = dict(DEFAULT_CHANNELS[name])
+
+    channels = data.get("channels")
+    if isinstance(channels, dict):
+        user_config = channels.get(name)
+        if isinstance(user_config, dict):
+            owner = user_config.get("owner")
+            if isinstance(owner, str) and owner.strip():
+                config["owner"] = owner.strip()
+
+            repository = user_config.get("repository", user_config.get("repo"))
+            if isinstance(repository, str) and repository.strip():
+                config["repository"] = repository.strip()
+
+    config["name"] = name
+    return config
 
 
-# ====================== 对外兼容常量 / 函数 ======================
-# 运行时版本号（下游界面、更新比对、打包文件名统一从这里取）
+def normalize_version(tag: str) -> str:
+    """去掉版本 Tag 开头的 v/V。"""
+    return re.sub(r"^[vV]", "", str(tag).strip())
+
+
+def version_tuple(version: str) -> tuple[int, int, int]:
+    """把版本号转换为可比较的三段整数元组。"""
+    parts = []
+    for segment in str(version).split(".")[:3]:
+        match = re.search(r"\d+", segment)
+        parts.append(int(match.group()) if match else 0)
+
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
 APP_VERSION = get_app_version()
 
 
-def exe_name(version: str = APP_VERSION) -> str:
-    """按规则拼出打包产物文件名（不含后缀 .exe）。
+def is_newer(latest_tag: str, current: str | None = None) -> bool:
+    """判断线上版本是否比当前版本新；无法解析时按无新版处理。"""
+    try:
+        current_version = APP_VERSION if current is None else current
+        return version_tuple(normalize_version(latest_tag)) > version_tuple(current_version)
+    except Exception:
+        return False
 
-    例如 APP_VERSION = "1.0.2" -> "ExcelDataTool_v1.0.2_windows_x64"
-    """
+
+def exe_name(version: str = APP_VERSION) -> str:
+    """返回不含 .exe 后缀的发布产物文件名。"""
     return f"ExcelDataTool_v{version}_{PLATFORM_TAG}"
 
 
 def release_tag(version: str = APP_VERSION) -> str:
-    """Release Tag 格式，带前缀 v。"""
+    """返回带 v 前缀的 Release Tag。"""
     return f"v{version}"

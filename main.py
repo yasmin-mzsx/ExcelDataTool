@@ -1,10 +1,10 @@
-
 import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QIcon
-from ui.main_window import MainWindow
+
+from app.main_window import MainWindow
 
 
 def _app_icon_path() -> str | None:
@@ -14,6 +14,7 @@ def _app_icon_path() -> str | None:
     if meipass:
         candidates.append(Path(meipass) / "assets" / "app.ico")
     candidates.append(Path(sys.executable).resolve().parent / "assets" / "app.ico")
+    candidates.append(Path(__file__).resolve().parent / "assets" / "app.ico")
     for candidate in candidates:
         if candidate.exists():
             return str(candidate)
@@ -22,6 +23,7 @@ def _app_icon_path() -> str | None:
 
 def main():
     app = QApplication(sys.argv)
+    # 保留组织名，避免影响原有配置定位与后续兼容逻辑。
     app.setApplicationName("Excel 批量数据统计工具")
     app.setOrganizationName("ExcelDataTool")
     app.setStyle("Fusion")

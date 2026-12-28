@@ -29,26 +29,45 @@
 
 ```text
 ExcelDataTool/
-├─ main.py                   程序入口，创建 QApplication 与主窗口
-├─ requirements.txt          第三方依赖清单
-├─ ExcelDataTool.spec        PyInstaller 打包配置（单文件 exe）
-├─ 模板.xlsx                 输出模板文件
-├─ assets/
-│  ├─ app.ico                程序图标
-│  ├─ app.png                图标预览图
-│  └─ icon_upgrade.svg       更新按钮图标
-├─ config/
-│  └─ app_config.json        本机路径记录与字段映射
-├─ core/
-│  ├─ version.py             版本号与更新渠道配置（全项目唯一版本源头）
-│  ├─ updater.py             后台检查更新、下载与一键替换重启逻辑
-│  ├─ excel_writer.py        模板填充与输出
-│  └─ process_worker.py      后台处理线程与单文件业务逻辑
+├─ main.py                         程序唯一入口
+├─ app/                            主程序外壳
+│  └─ main_window.py               全局窗口、左侧导航、模块容器
+├─ modules/                        独立功能模块
+│  └─ excel_data_tool/              原 ExcelDataTool 功能
+│     ├─ module.py                  模块加载入口
+│     ├─ ui/
+│     │  └─ main_window.py          原功能界面与交互
+│     └─ core/
+│        ├─ process_worker.py       Excel 后台处理线程与业务逻辑
+│        ├─ excel_writer.py         Excel 模板写入
+│        └─ updater.py              原自动更新功能
+├─ core/                            主程序公共基础与旧导入兼容层
+│  ├─ version.py                   全局版本号、更新渠道与发布命名
+│  ├─ process_worker.py            旧导入路径兼容
+│  ├─ excel_writer.py              旧导入路径兼容
+│  └─ updater.py                   旧导入路径兼容
 ├─ ui/
-│  └─ main_window.py         主窗口界面与交互
-├─ build/                    PyInstaller 构建中间产物（不提交）
-└─ dist/                     打包产物（不提交）
+│  └─ main_window.py               旧导入路径兼容
+├─ assets/                          图标资源
+├─ config/                          全局配置与本机业务配置
+├─ requirements.txt
+├─ ExcelDataTool.spec               PyInstaller 打包配置
+├─ build/                           构建中间产物（不提交）
+└─ dist/                            打包产物（不提交）
 ```
+
+---
+
+## 模块化架构（第一阶段）
+
+- 主程序只负责统一窗口、导航和功能模块加载。
+- `modules/excel_data_tool/` 独立承载原 Excel 功能的界面、后台处理、Excel 写入和更新实现。
+- 原有 Excel 处理逻辑、界面交互、配置文件位置、版本号来源和发布 EXE 命名保持不变。
+- `core/version.py` 暂时保留在主程序公共层，供主窗口和更新模块共享。
+- `ui/`、`core/` 中的兼容文件用于承接旧导入路径，避免旧脚本或开发入口因路径变化立即失效。
+- 新功能应在 `modules/` 下建立独立目录，通过模块入口接入主窗口，不应直接把业务代码堆进主窗口。
+
+当前只有 Excel 数据工具一个已接入模块；导航与模块容器已为后续功能预留。此阶段尚未在目标 Windows 环境完成 GUI 实机运行和 PyInstaller 实际构建验证，发布前必须完成这两项验证。
 
 ---
 
