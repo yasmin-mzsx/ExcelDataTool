@@ -81,6 +81,11 @@ def get_channel_name(channel: str | None = None) -> str:
     return name if name in DEFAULT_CHANNELS else DEFAULT_CHANNEL
 
 
+def get_channel() -> str:
+    """兼容打包配置（ExcelDataTool.spec）的旧函数名，等价于 get_channel_name。"""
+    return get_channel_name()
+
+
 def get_channel_config(channel: str | None = None) -> dict:
     """返回指定渠道的 owner、repository 和渠道名，并合并外部 JSON 覆盖项。"""
     data = _load_config()
